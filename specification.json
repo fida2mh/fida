@@ -1,0 +1,409 @@
+{
+  "personas": [
+    {
+      "name": "Chloe",
+      "age": 32,
+      "role": "Content Manager",
+      "goals": [
+        "Ensure content aligns with campaign goals",
+        "Maintain a consistent brand voice",
+        "Keep the team on schedule"
+      ],
+      "frustrations": [
+        "Juggling spreadsheets",
+        "Chasing team members for updates",
+        "Manually checking brand compliance"
+      ]
+    },
+    {
+      "name": "Omar",
+      "age": 26,
+      "role": "Content Creator",
+      "goals": [
+        "Produce high-quality, engaging content",
+        "Experiment with new formats",
+        "Avoid creative burnout"
+      ],
+      "frustrations": [
+        "Vague creative briefs",
+        "Losing feedback in Slack/email",
+        "Writer's block"
+      ]
+    },
+    {
+      "name": "Fatima",
+      "age": 38,
+      "role": "Head of Marketing",
+      "goals": [
+        "Ensure all content is strategic",
+        "Get a high-level overview of content performance",
+        "Approve final assets quickly"
+      ],
+      "frustrations": [
+        "Lack of visibility into the content pipeline",
+        "Being a bottleneck in review cycles"
+      ]
+    }
+  ],
+  "use_cases": [
+    {
+      "id": "UC-1",
+      "title": "Campaign Planning",
+      "story": "As a Content Manager, I want to create a new campaign with a defined goal, budget, and timeframe, so that I can organize all related content and track its collective performance.",
+      "acceptance_criteria": [
+        "Can create a campaign with a name, start/end date, and objective.",
+        "Can associate multiple content items with the campaign.",
+        "The campaign view shows a roll-up of all linked content items and their statuses."
+      ]
+    },
+    {
+      "id": "UC-2",
+      "title": "AI-Powered Idea Generation",
+      "story": "As a Content Creator, I want to generate a list of content ideas based on a content pillar and target channel, so that I can overcome writer's block and explore new angles.",
+      "acceptance_criteria": [
+        "Can select a pillar and a channel.",
+        "The system generates at least 5 distinct content ideas.",
+        "Each idea can be directly converted into a new content item in the calendar."
+      ]
+    },
+    {
+      "id": "UC-3",
+      "title": "Content Drafting and Approval",
+      "story": "As a Content Creator, I want to write a draft, attach assets, and submit it for review, so that I can get feedback and move the content to the next stage.",
+      "acceptance_criteria": [
+        "The content item has a status (e.g., Draft, In Review, Approved).",
+        "Can write rich text content in an editor.",
+        "Can upload images/videos.",
+        "When status changes to 'In Review', the assigned reviewer is notified."
+      ]
+    }
+  ],
+  "data_model": {
+    "tables": [
+      {
+        "name": "workspaces",
+        "columns": [
+          "id UUID PRIMARY KEY",
+          "name VARCHAR(255) NOT NULL",
+          "plan VARCHAR(50) NOT NULL",
+          "created_at TIMESTAMPTZ NOT NULL"
+        ]
+      },
+      {
+        "name": "users",
+        "columns": [
+          "id UUID PRIMARY KEY",
+          "email VARCHAR(255) UNIQUE NOT NULL",
+          "name VARCHAR(255)",
+          "password_hash TEXT NOT NULL",
+          "locale VARCHAR(5)",
+          "timezone VARCHAR(50)"
+        ]
+      },
+      {
+        "name": "memberships",
+        "columns": [
+          "id UUID PRIMARY KEY",
+          "user_id UUID REFERENCES users(id)",
+          "workspace_id UUID REFERENCES workspaces(id)",
+          "role VARCHAR(20) NOT NULL"
+        ]
+      },
+      {
+        "name": "calendar_items",
+        "columns": [
+          "id UUID PRIMARY KEY",
+          "workspace_id UUID",
+          "campaign_id UUID",
+          "channel_id UUID",
+          "pillar_id UUID",
+          "title JSONB NOT NULL",
+          "body JSONB",
+          "status VARCHAR(20) NOT NULL",
+          "scheduled_at TIMESTAMPTZ"
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "from": "memberships",
+        "to": "users",
+        "type": "many-to-one"
+      },
+      {
+        "from": "memberships",
+        "to": "workspaces",
+        "type": "many-to-one"
+      },
+      {
+        "from": "calendar_items",
+        "to": "workspaces",
+        "type": "many-to-one"
+      },
+      {
+        "from": "calendar_items",
+        "to": "campaigns",
+        "type": "many-to-one"
+      }
+    ]
+  },
+  "api": {
+    "style": "REST",
+    "authentication": "JWT",
+    "version": "/api/v1",
+    "endpoints": [
+      {
+        "method": "GET",
+        "path": "/workspaces/{wsId}/calendar-items",
+        "description": "Get all calendar items for a workspace, with filters.",
+        "request": {
+          "query_params": [
+            "startDate",
+            "endDate",
+            "status",
+            "channelId"
+          ]
+        },
+        "response": {
+          "200": {
+            "data": [
+              {
+                "id": "uuid",
+                "title": "...",
+                "status": "draft"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/workspaces/{wsId}/calendar-items",
+        "description": "Create a new content item.",
+        "request": {
+          "body": {
+            "title": {
+              "en": "New Post"
+            },
+            "channel_id": "uuid",
+            "pillar_id": "uuid",
+            "scheduled_at": "datetime"
+          }
+        },
+        "response": {
+          "201": {
+            "data": {
+              "id": "uuid",
+              "title": {
+                "en": "New Post"
+              },
+              "status": "draft"
+            }
+          }
+        }
+      }
+    ]
+  },
+  "workflows": {
+    "content_lifecycle": [
+      "Draft",
+      "In Review",
+      "Approved",
+      "Scheduled",
+      "Published",
+      "Archived"
+    ],
+    "approval_process": {
+      "name": "Standard Approval",
+      "steps": [
+        {
+          "from": "Draft",
+          "to": "In Review",
+          "action": "Submit for Review",
+          "role": "Creator"
+        },
+        {
+          "from": "In Review",
+          "to": "Approved",
+          "action": "Approve",
+          "role": "Manager"
+        },
+        {
+          "from": "In Review",
+          "to": "Draft",
+          "action": "Request Changes",
+          "role": "Manager"
+        }
+      ]
+    }
+  },
+  "prompts_library": [
+    {
+      "name": "Post Title Variations",
+      "inputs": [
+        "goal",
+        "pillar",
+        "channel",
+        "tone",
+        "keywords"
+      ],
+      "output": "5 variations + rationale + hashtags",
+      "template": "Generate 5 compelling, educational but inspirational Instagram titles for a post about our new {{keywords}}. The goal is to {{goal}}. The tone should be {{tone}}."
+    },
+    {
+      "name": "Content Repurposing",
+      "inputs": [
+        "long_form_text"
+      ],
+      "output": "3 LinkedIn posts, 2 X tweets, 1 Newsletter line",
+      "template": "Analyze the following text. Generate a content repurposing plan including: 1) 3 distinct LinkedIn posts, 2) a 2-tweet thread, and 3) 1 concise paragraph for a newsletter."
+    }
+  ],
+  "calendar_samples": {
+    "monthly": [
+      {
+        "date": "2024-05-06",
+        "channel": "Instagram",
+        "title": "5 Ways to Style Our Classic White Tee",
+        "status": "Published"
+      },
+      {
+        "date": "2024-05-08",
+        "channel": "TikTok",
+        "title": "From Flax to Fabric: Our Linen Story",
+        "status": "Published"
+      }
+    ],
+    "semi_annual": [
+      {
+        "quarter": "Q3",
+        "theme": "Summer Linen & Vacation Styles",
+        "focus": "Instagram, Pinterest"
+      },
+      {
+        "quarter": "Q4",
+        "theme": "Autumn Layers & Recycled Wool Launch",
+        "focus": "Blog, Newsletter"
+      }
+    ]
+  },
+  "roles_permissions": [
+    {
+      "role": "Admin",
+      "permissions": [
+        "manage_billing",
+        "manage_users",
+        "manage_integrations",
+        "delete_workspace"
+      ]
+    },
+    {
+      "role": "Manager",
+      "permissions": [
+        "approve_content",
+        "manage_campaigns",
+        "view_analytics",
+        "manage_team_roles"
+      ]
+    },
+    {
+      "role": "Editor",
+      "permissions": [
+        "create_content",
+        "edit_content",
+        "submit_for_review",
+        "publish_content"
+      ]
+    },
+    {
+      "role": "Contributor",
+      "permissions": [
+        "create_content",
+        "edit_own_content",
+        "submit_for_review"
+      ]
+    },
+    {
+      "role": "Viewer",
+      "permissions": [
+        "view_calendar",
+        "view_content",
+        "add_comments"
+      ]
+    }
+  ],
+  "analytics_kpis": [
+    {
+      "name": "Engagement Rate",
+      "description": "Likes, comments, shares / followers per post"
+    },
+    {
+      "name": "Website Referral Traffic",
+      "description": "Users clicking through to the website from social channels"
+    },
+    {
+      "name": "Content Production Lead Time",
+      "description": "Average time from idea to published"
+    },
+    {
+      "name": "Team Productivity",
+      "description": "Number of content items produced per team member"
+    }
+  ],
+  "roadmap": {
+    "mvp": {
+      "timeline": "3 months",
+      "features": [
+        "Core calendar",
+        "Simple approval workflow",
+        "Instagram/Facebook publishing",
+        "Basic AI captions",
+        "Bilingual EN/AR"
+      ]
+    },
+    "v1.0": {
+      "timeline": "3 months post-MVP",
+      "features": [
+        "Campaigns & Pillars",
+        "Full AI suite",
+        "More integrations",
+        "Basic analytics"
+      ]
+    },
+    "v2.0": {
+      "timeline": "6-12 months post-launch",
+      "features": [
+        "Multi-step approvals",
+        "Advanced analytics",
+        "Agency features",
+        "Mobile apps"
+      ]
+    }
+  },
+  "pricing": {
+    "trial": "14-day free trial of Pro plan",
+    "tiers": [
+      {
+        "name": "Starter",
+        "price_monthly": 49,
+        "users": 3,
+        "channels": 5,
+        "ai_generations": 50
+      },
+      {
+        "name": "Pro",
+        "price_monthly": 99,
+        "users": 10,
+        "channels": 15,
+        "ai_generations": 200
+      },
+      {
+        "name": "Business",
+        "price_monthly": 249,
+        "users": 25,
+        "channels": 50,
+        "ai_generations": 1000
+      }
+    ]
+  }
+}
